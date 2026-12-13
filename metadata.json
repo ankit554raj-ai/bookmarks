@@ -1,0 +1,8 @@
+{
+  "name": "BOOKMARKS",
+  "description": "SAVE. ORGANIZE. FIND. A cross-device bookmark management platform with web dashboard, Chrome extension, Guest Mode, Firestore sync, and Google Drive backup.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

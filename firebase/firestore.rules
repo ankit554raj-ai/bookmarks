@@ -1,0 +1,299 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core security primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isValidHttpUrl(val) {
+      return val is string && val.size() >= 1 && val.size() <= 2048 && val.matches('^https?://.+');
+    }
+
+    // Validation Blueprints
+    function isValidUserPublic(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'photoURL', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'photoURL', 'createdAt', 'updatedAt'])
+        && data.uid == userId
+        && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.photoURL is string && data.photoURL.size() <= 2048
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivate(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'updatedAt'])
+        && data.uid == userId
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 320
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserSettings(data, userId) {
+      return data.keys().hasAll(['ownerId', 'theme', 'defaultView', 'autoBackupEnabled', 'autoBackupIntervalHours', 'lastBackupAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'theme', 'defaultView', 'autoBackupEnabled', 'autoBackupIntervalHours', 'lastBackupAt', 'updatedAt'])
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && data.theme in ['light', 'dark', 'system']
+        && data.defaultView in ['grid', 'list']
+        && data.autoBackupEnabled is bool
+        && data.autoBackupIntervalHours is number && data.autoBackupIntervalHours >= 1 && data.autoBackupIntervalHours <= 168
+        && data.lastBackupAt is string && data.lastBackupAt.size() <= 64
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBookmark(data, userId, bookmarkId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'title', 'url', 'normalizedUrl',
+          'description', 'categoryId', 'tagIds', 'notes', 'favicon',
+          'isFavorite', 'isPinned', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'title', 'url', 'normalizedUrl',
+          'description', 'categoryId', 'tagIds', 'notes', 'favicon',
+          'isFavorite', 'isPinned', 'createdAt', 'updatedAt'
+        ])
+        && data.id == bookmarkId
+        && isValidId(data.id)
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 300
+        && isValidHttpUrl(data.url)
+        && isValidHttpUrl(data.normalizedUrl)
+        && data.description is string && data.description.size() <= 1000
+        && data.categoryId is string && (data.categoryId == '' || isValidId(data.categoryId))
+        && data.tagIds is list && data.tagIds.size() <= 20
+        && (data.tagIds.size() == 0 || (data.tagIds[0] is string && data.tagIds[0].size() >= 1 && data.tagIds[0].size() <= 128))
+        && data.notes is string && data.notes.size() <= 5000
+        && data.favicon is string && (data.favicon == '' || isValidHttpUrl(data.favicon))
+        && data.isFavorite is bool
+        && data.isPinned is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCategory(data, userId, categoryId) {
+      return data.keys().hasAll(['id', 'ownerId', 'name', 'color', 'icon', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'name', 'color', 'icon', 'createdAt', 'updatedAt'])
+        && data.id == categoryId
+        && isValidId(data.id)
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 60
+        && data.color is string && data.color.size() >= 1 && data.color.size() <= 32
+        && data.icon is string && data.icon.size() >= 1 && data.icon.size() <= 40
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTag(data, userId, tagId) {
+      return data.keys().hasAll(['id', 'ownerId', 'name', 'color', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'name', 'color', 'createdAt', 'updatedAt'])
+        && data.id == tagId
+        && isValidId(data.id)
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 40
+        && data.color is string && data.color.size() >= 1 && data.color.size() <= 32
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBackupHistory(data, userId, backupId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'provider', 'fileName', 'driveFileId',
+          'bookmarkCount', 'categoryCount', 'tagCount', 'status', 'errorMessage', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'provider', 'fileName', 'driveFileId',
+          'bookmarkCount', 'categoryCount', 'tagCount', 'status', 'errorMessage', 'createdAt'
+        ])
+        && data.id == backupId
+        && isValidId(data.id)
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && data.provider in ['google_drive', 'local_json']
+        && data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 180
+        && data.driveFileId is string && data.driveFileId.size() <= 256
+        && data.bookmarkCount is number && data.bookmarkCount >= 0 && data.bookmarkCount <= 100000
+        && data.categoryCount is number && data.categoryCount >= 0 && data.categoryCount <= 10000
+        && data.tagCount is number && data.tagCount >= 0 && data.tagCount <= 10000
+        && data.status in ['success', 'failed']
+        && data.errorMessage is string && data.errorMessage.size() <= 500
+        && data.createdAt is timestamp;
+    }
+
+    // User root document (no PII)
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+      allow create: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserPublic(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserPublic(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'updatedAt']);
+      allow delete: if isVerifiedOwner(userId) && isValidId(userId);
+
+      // Isolated PII profile
+      match /private/{docId} {
+        allow get: if isOwner(userId) && docId == 'profile';
+        allow list: if false;
+        allow create: if isVerifiedOwner(userId)
+          && docId == 'profile'
+          && isValidUserPrivate(incoming(), userId)
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedOwner(userId)
+          && docId == 'profile'
+          && isValidUserPrivate(incoming(), userId)
+          && incoming().uid == existing().uid
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'updatedAt']);
+        allow delete: if isVerifiedOwner(userId) && docId == 'profile';
+      }
+
+      // User settings
+      match /settings/{docId} {
+        allow get: if isOwner(userId) && docId == 'preferences';
+        allow list: if false;
+        allow create: if isVerifiedOwner(userId)
+          && docId == 'preferences'
+          && isValidUserSettings(incoming(), userId)
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedOwner(userId)
+          && docId == 'preferences'
+          && isValidUserSettings(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'theme', 'defaultView', 'autoBackupEnabled', 'autoBackupIntervalHours', 'lastBackupAt', 'updatedAt'
+          ]);
+        allow delete: if isVerifiedOwner(userId) && docId == 'preferences';
+      }
+
+      // Bookmarks collection
+      match /bookmarks/{bookmarkId} {
+        allow get: if isOwner(userId) && isValidId(bookmarkId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(bookmarkId)
+          && isValidBookmark(incoming(), userId, bookmarkId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(bookmarkId)
+          && isValidBookmark(incoming(), userId, bookmarkId)
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'url', 'normalizedUrl', 'description', 'categoryId',
+              'tagIds', 'notes', 'favicon', 'isFavorite', 'isPinned', 'updatedAt'
+            ])
+            || incoming().diff(existing()).affectedKeys().hasOnly(['isFavorite', 'updatedAt'])
+            || incoming().diff(existing()).affectedKeys().hasOnly(['isPinned', 'updatedAt'])
+            || incoming().diff(existing()).affectedKeys().hasOnly(['categoryId', 'updatedAt'])
+          );
+        allow delete: if isVerifiedOwner(userId) && isValidId(bookmarkId);
+      }
+
+      // Categories collection
+      match /categories/{categoryId} {
+        allow get: if isOwner(userId) && isValidId(categoryId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(categoryId)
+          && isValidCategory(incoming(), userId, categoryId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(categoryId)
+          && isValidCategory(incoming(), userId, categoryId)
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'color', 'icon', 'updatedAt']);
+        allow delete: if isVerifiedOwner(userId) && isValidId(categoryId);
+      }
+
+      // Tags collection
+      match /tags/{tagId} {
+        allow get: if isOwner(userId) && isValidId(tagId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(tagId)
+          && isValidTag(incoming(), userId, tagId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(tagId)
+          && isValidTag(incoming(), userId, tagId)
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'color', 'updatedAt']);
+        allow delete: if isVerifiedOwner(userId) && isValidId(tagId);
+      }
+
+      // Immutable Backup History logs
+      match /backupHistory/{backupId} {
+        allow get: if isOwner(userId) && isValidId(backupId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(backupId)
+          && isValidBackupHistory(incoming(), userId, backupId)
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isVerifiedOwner(userId) && isValidId(backupId);
+      }
+    }
+  }
+}

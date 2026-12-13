@@ -1,0 +1,33 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "experimentalDecorators": true,
+    "useDefineForClassFields": false,
+    "module": "ESNext",
+    "types": ["vite/client", "chrome"],
+    "lib": [
+      "ES2022",
+      "DOM",
+      "DOM.Iterable"
+    ],
+    "skipLibCheck": true,
+    "moduleResolution": "bundler",
+    "isolatedModules": true,
+    "moduleDetection": "force",
+    "allowJs": true,
+    "jsx": "react-jsx",
+    "paths": {
+      "@/*": ["./*"],
+      "@bookmarks/shared": ["./packages/shared/src/index.ts"],
+      "@bookmarks/validation": ["./packages/validation/src/index.ts"],
+      "@bookmarks/firebase": ["./packages/firebase/src/index.ts"],
+      "@bookmarks/bookmarks": ["./packages/bookmarks/src/index.ts"],
+      "@bookmarks/sync": ["./packages/sync/src/index.ts"],
+      "@bookmarks/drive-backup": ["./packages/drive-backup/src/index.ts"],
+      "@bookmarks/web/*": ["./apps/web/src/*"]
+    },
+    "allowImportingTsExtensions": true,
+    "noEmit": true
+  },
+  "exclude": ["dist", "dist-extension"]
+}

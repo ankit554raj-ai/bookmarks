@@ -2,27 +2,56 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import fs from 'fs';
 import path from 'path';
-import { defineConfig } from 'vite';
+import { fileURLToPath } from 'url';
+import { defineConfig, type Plugin } from 'vite';
 
-const rootDir = path.resolve(__dirname, '../..');
+const extDir = path.dirname(fileURLToPath(import.meta.url));
+const rootDir = path.resolve(extDir, '../..');
+const outDir = path.resolve(rootDir, 'dist-extension');
+const publicDir = path.resolve(extDir, 'public');
+const manifestSrc = path.resolve(extDir, 'manifest.json');
+
+function extensionManifestPlugin(): Plugin {
+  return {
+    name: 'extension-manifest-and-verify',
+    apply: 'build',
+    generateBundle() {
+      if (!fs.existsSync(manifestSrc)) {
+        this.error(`Missing extension manifest at ${manifestSrc}`);
+      }
+      const raw = fs.readFileSync(manifestSrc, 'utf-8');
+      JSON.parse(raw); // Validate JSON before emitting
+      this.emitFile({
+        type: 'asset',
+        fileName: 'manifest.json',
+        source: raw,
+      });
+    },
+    closeBundle() {
+      const requiredFiles = [
+        'manifest.json',
+        'popup.html',
+        'sidepanel.html',
+        'background.js',
+        'icons/icon-16.png',
+        'icons/icon-48.png',
+        'icons/icon-128.png',
+      ];
+      const missing = requiredFiles.filter((rel) => !fs.existsSync(path.join(outDir, rel)));
+      if (missing.length > 0) {
+        throw new Error(
+          `Chrome extension build incomplete in ${outDir}. Missing: ${missing.join(', ')}`
+        );
+      }
+    },
+  };
+}
 
 export default defineConfig({
-  root: __dirname,
-  publicDir: path.resolve(__dirname, 'public'),
-  plugins: [
-    react(),
-    tailwindcss(),
-    {
-      name: 'copy-extension-manifest',
-      closeBundle() {
-        const outDir = path.resolve(rootDir, 'dist-extension');
-        const manifestSrc = path.resolve(__dirname, 'manifest.json');
-        if (fs.existsSync(outDir) && fs.existsSync(manifestSrc)) {
-          fs.copyFileSync(manifestSrc, path.join(outDir, 'manifest.json'));
-        }
-      },
-    },
-  ],
+  root: extDir,
+  base: './',
+  publicDir,
+  plugins: [react(), tailwindcss(), extensionManifestPlugin()],
   resolve: {
     alias: {
       '@bookmarks/shared': path.resolve(rootDir, 'packages/shared/src/index.ts'),
@@ -34,13 +63,13 @@ export default defineConfig({
     },
   },
   build: {
-    outDir: path.resolve(rootDir, 'dist-extension'),
+    outDir,
     emptyOutDir: true,
     rollupOptions: {
       input: {
-        popup: path.resolve(__dirname, 'popup.html'),
-        sidepanel: path.resolve(__dirname, 'sidepanel.html'),
-        background: path.resolve(__dirname, 'src/background.ts'),
+        popup: path.resolve(extDir, 'popup.html'),
+        sidepanel: path.resolve(extDir, 'sidepanel.html'),
+        background: path.resolve(extDir, 'src/background.ts'),
       },
       output: {
         entryFileNames: (chunkInfo) => {

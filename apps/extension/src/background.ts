@@ -44,6 +44,7 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
     tab?.title ||
     new URL(urlCheck.url).hostname.replace(/^www\./, '');
 
+  await auth.authStateReady();
   const currentUser = auth.currentUser;
   const repo = currentUser ? new FirestoreRepository(currentUser.uid) : guestRepo;
 

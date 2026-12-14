@@ -290,6 +290,19 @@ export const SidePanelApp: React.FC = () => {
             </button>
           </div>
         </div>
+        {errorMsg && !formOpen && (
+          <div className="flex items-start justify-between gap-2 p-2 rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 text-[11px] text-red-700 dark:text-red-300">
+            <span className="break-words">{errorMsg}</span>
+            <button
+              type="button"
+              onClick={() => setErrorMsg('')}
+              className="shrink-0 text-red-500 hover:text-red-700 cursor-pointer"
+              aria-label="Dismiss error"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
       </header>
 
       {/* Inline Add/Edit Form */}

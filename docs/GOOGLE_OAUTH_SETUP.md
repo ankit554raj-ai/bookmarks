@@ -10,11 +10,12 @@ BOOKMARKS separates account authentication from Google Drive backup authorizatio
    - Add scope `https://www.googleapis.com/auth/drive.file`.
    - Add test users while in Testing status, or complete verification before public launch.
 3. Configure **Web OAuth 2.0 Client ID**:
-   - Add your production Firebase Hosting origin (`https://<project>.web.app`) and local dev origin (`http://localhost:3000`) to **Authorized JavaScript origins**.
-4. Configure **Chrome Extension OAuth 2.0 Client ID** (for `apps/extension`):
-   - Create an OAuth Client ID (Web application or Chrome Extension type) and add the extension's Chromium redirect URL:
+   - Add your production website origin (`https://bookmarks-two-iota.vercel.app`), Firebase Hosting origin (`https://gen-lang-client-0965810180.web.app`), and local dev origin (`http://localhost:3000`) to **Authorized JavaScript origins**.
+4. Configure **Chrome Extension OAuth 2.0 Redirect URI** (for `apps/extension` using `chrome.identity.launchWebAuthFlow`):
+   - In Google Cloud Console -> **APIs & Services** -> **Credentials**, use a **Web application** OAuth 2.0 Client ID (note: "Chrome Extension" type client IDs do not support `launchWebAuthFlow` redirect URIs).
+   - Add the extension's Chromium redirect URL to **Authorized redirect URIs**:
      `https://<your-extension-id>.chromiumapp.org/`
-   - Pass the Extension Client ID via `VITE_CHROME_OAUTH_CLIENT_ID` when building the extension if using a separate client from the web client.
+   - Pass the Extension Client ID via `VITE_CHROME_OAUTH_CLIENT_ID` when building the extension if using a separate Web application OAuth client from `firebaseConfig.oAuthClientId`.
 
 ## Token Security Policy
 - Short-lived browser access tokens are kept strictly in memory.

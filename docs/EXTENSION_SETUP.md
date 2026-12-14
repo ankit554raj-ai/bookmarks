@@ -16,4 +16,4 @@
 2. Open Chrome and navigate to `chrome://extensions`.
 3. Enable **Developer mode** (top-right toggle).
 4. Click **Load unpacked** and select the `dist-extension/` folder.
-5. Copy the generated Extension ID and register `https://<extension-id>.chromiumapp.org/` in your Google Cloud OAuth Client's authorized redirect URIs so Chrome Identity sign-in works.
+5. Copy the generated Extension ID and add `https://<extension-id>.chromiumapp.org/` to **Authorized redirect URIs** on your **Web application** OAuth 2.0 Client ID in Google Cloud Console (`gen-lang-client-0965810180`) so `chrome.identity.launchWebAuthFlow` sign-in works.
